@@ -5,6 +5,9 @@ import { fileURLToPath } from "node:url";
 
 import { postgresStore } from "./backend/postgres.js";
 import { api } from "./backend/api.js";
+import { createAuth } from "./backend/auth.js";
+
+const auth = createAuth(process.env.SCODECONNECT_EMAIL, process.env.SCODECONNECT_PASSWORD, process.env.SCODECONNECT_SECURE_COOKIE === "true");
 
 const store = process.env.DATABASE_URL
   ? postgresStore(
@@ -29,8 +32,16 @@ http
       const pathname = decodeURIComponent(
         new URL(req.url, "http://localhost").pathname,
       );
-      if (pathname.startsWith("/api/"))
+      if (pathname.startsWith("/api/auth/")) {
+        if (await auth.handle(req, res, pathname) !== false) return;
+      }
+      if (pathname.startsWith("/api/")) {
+        if (!auth.authorized(req)) {
+          res.writeHead(401, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+          return res.end(JSON.stringify({ error: "Please sign in." }));
+        }
         return await api(req, res, pathname, store);
+      }
       const file = resolve(
         root,
         "." + (pathname === "/" ? "/index.html" : pathname),

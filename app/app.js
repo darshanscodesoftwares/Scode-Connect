@@ -48,6 +48,7 @@ const hardcodedLaunchDelay = new Promise((resolve) =>
 );
 const route = () => location.hash.slice(2).split("/");
 let state,
+  signedIn = false,
   filters = {},
   toastTimer,
   installPrompt,
@@ -89,6 +90,22 @@ function workspaceLabel() {
       : "Shared workspace"
     : "Demo workspace";
 }
+function loginView(message = "") {
+  state = null;
+  signedIn = false;
+  app.innerHTML = `<main class="login-page"><form id="loginform" class="login-card"><div class="login-logo">${desktopLogo}</div><h1>Sign in</h1><p>Sign in to your ScodeConnect workspace.</p><label class="field">Email<input type="email" name="email" value="scodeadmin@123" autocomplete="username" required></label><label class="field" for="login-password">Password</label><div class="password-field"><input id="login-password" type="password" name="password" value="admin123" autocomplete="current-password" required><button type="button" class="password-toggle" data-action="toggle-password" aria-label="Show password" aria-pressed="false">${icon("eye", 20)}</button></div><p class="login-error" role="alert">${esc(message)}</p><button class="primary" type="submit">Sign in</button></form></main>`;
+}
+async function startWorkspace() {
+  state = await openWorkspace();
+  signedIn = true;
+  render();
+}
+async function authRequest(path, data) {
+  const res = await fetch(`./api/auth/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data), cache: "no-store" });
+  const result = await res.json();
+  if (!res.ok) throw Error(result.error || "Sign-in failed.");
+  return result;
+}
 function settings() {
   const standalone =
     matchMedia("(display-mode: standalone)").matches || navigator.standalone;
@@ -108,6 +125,7 @@ function settings() {
       ],
     )}</section>
   <section class="panel settingspanel">${panelHead("Batch opportunity threshold")}<form id="thresholdform"><label class="field">Minimum compatible candidates<input type="number" name="threshold" min="2" max="100" required value="${state.threshold}"></label><button class="primary">Save threshold</button></form></section>
+  <section class="panel settingspanel">${panelHead("Account")}<p>Signed in to ScodeConnect.</p><button class="secondary" data-action="logout">Log out</button></section>
   <section class="panel settingspanel">${panelHead("Install ScodeConnect")}<p>${standalone ? "ScodeConnect is running as an installed app." : installPrompt ? "Install the app for quick access from your home screen." : "On iPhone, open in Safari and choose Share, then Add to Home Screen. On supported Android or desktop browsers, use Install app in the browser menu."}</p>${installPrompt && !standalone ? btn("Install app", "install") : ""}</section>`
   );
 }
@@ -178,8 +196,8 @@ function render() {
         : "",
     );
   document.title = label + " · ScodeConnect";
-  app.innerHTML = `<aside class="sidebar"><a class="brand" href="#/dashboard">${desktopLogo}</a><div class="workspacemark"><span class="workspaceicon">${icon("briefcase", 18)}</span><div><strong>Scode</strong><small>Recruitment workspace</small></div></div>
-  <nav aria-label="Workspace"><div class="navgroup">Workspace</div>${navItems.slice(0, 3).map(side).join("")}<div class="navgroup">Management</div>${navItems.slice(3, 7).map(side).join("")}</nav><div class="sidebarfoot">${side(navItems[7])}<div class="workspaceuser"><span class="usericon">SC</span><div><strong>Scode team</strong><small>${workspaceLabel()}</small></div></div></div></aside>
+  app.innerHTML = `<aside class="sidebar"><a class="brand" href="#/dashboard">${desktopLogo}</a>
+  <nav aria-label="Workspace"><div class="navgroup">Workspace</div>${navItems.slice(0, 3).map(side).join("")}<div class="navgroup">Management</div>${navItems.slice(3, 7).map(side).join("")}</nav><div class="sidebarfoot">${side(navItems[7])}<div class="workspaceuser"><span class="usericon">SC</span><strong>Scode admin</strong><button class="logout" data-action="logout">Log out</button></div></div></aside>
   <div class="mainwrap"><header class="topbar"><div class="breadcrumb">${icon("grid", 16)}<span>Workspace</span><span class="slash">/</span><b>${esc(label)}</b></div><a class="mobilebrand" href="#/dashboard">${logo}</a><div class="topactions"><span class="today">${icon("calendar", 16)} ${dateLabel(dateKey(), { weekday: "short", day: "numeric", month: "short", year: "numeric" })}</span><a class="notify" href="#/follow-ups" aria-label="Follow-ups, ${due} due">${icon("bell", 19)}${due ? "<i></i>" : ""}</a></div></header><main id="content" tabindex="-1">${storageInfo().mode === "postgres" && !storageInfo().available ? '<p class="offlinebanner">Offline copy · Reconnect to save changes.</p>' : ""}${view}</main></div>
   <nav class="bottomnav" aria-label="Mobile navigation">${[navItems[0], navItems[1], navItems[4], navItems[5], ["more", "More", "more"]].map((n) => navItem(...n, ["opportunities", "candidates", "insights", "settings"].includes(page) ? "more" : page)).join("")}</nav>`;
 }
@@ -195,6 +213,20 @@ document.addEventListener("click", async (e) => {
   const { action, id } = button.dataset;
   try {
     switch (action) {
+      case "toggle-password": {
+        const input = document.querySelector("#login-password");
+        const visible = input.type === "password";
+        input.type = visible ? "text" : "password";
+        button.setAttribute("aria-label", visible ? "Hide password" : "Show password");
+        button.setAttribute("aria-pressed", String(visible));
+        break;
+      }
+      case "logout":
+        await authRequest("logout", {});
+        broadcast?.postMessage({ auth: "logout" });
+        closeDialog();
+        loginView();
+        break;
       case "add":
         form.capture(id);
         break;
@@ -354,6 +386,20 @@ app.addEventListener("change", (e) => {
   if (e.target.closest("#filters")) filterResults(e.target);
 });
 app.addEventListener("submit", async (e) => {
+  if (e.target.id === "loginform") {
+    e.preventDefault();
+    const formData = new FormData(e.target);
+    const button = e.target.querySelector("button");
+    button.disabled = true;
+    try {
+      await authRequest("login", { email: formData.get("email"), password: formData.get("password") });
+      await startWorkspace();
+    } catch (err) {
+      e.target.querySelector(".login-error").textContent = err.message;
+      button.disabled = false;
+    }
+    return;
+  }
   if (e.target.id !== "thresholdform") return;
   e.preventDefault();
   const n = Number(new FormData(e.target).get("threshold"));
@@ -383,7 +429,9 @@ window.addEventListener("appinstalled", () => {
   render();
 });
 if (broadcast)
-  broadcast.onmessage = async () => {
+  broadcast.onmessage = async (event) => {
+    if (event.data?.auth === "logout") { closeDialog(); loginView(); return; }
+    if (!signedIn) return;
     if (!document.querySelector("dialog").open) {
       state = await readState();
       render();
@@ -400,6 +448,16 @@ async function refresh() {
     saving
   )
     return;
+  try {
+    const response = await fetch("./api/auth/session", { cache: "no-store", signal: AbortSignal.timeout(7000) });
+    if (response.ok && !(await response.json()).authenticated) {
+      closeDialog();
+      loginView("Your session has expired. Please sign in again.");
+      return;
+    }
+  } catch {
+    // Continue using an already-open offline workspace until connectivity returns.
+  }
   const wasAvailable = storageInfo().available;
   const next = await readState();
   if (
@@ -432,31 +490,20 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden) refresh().catch((e) => toast(e.message));
 });
 setInterval(() => refresh().catch((e) => toast(e.message)), 30000);
-const workspaceResult = openWorkspace().then(
-  (value) => ({ value }),
-  (error) => ({ error }),
-);
-const workspaceTimeout = new Promise((resolve) =>
-  setTimeout(
-    () => resolve({ error: Error("Workspace startup took too long. Reload to try again.") }),
-    10000,
-  ),
-);
 try {
-  const [workspace] = await Promise.all([
-    Promise.race([workspaceResult, workspaceTimeout]),
+  const [response] = await Promise.all([
+    fetch("./api/auth/session", { cache: "no-store", signal: AbortSignal.timeout(7000) }),
     hardcodedLaunchDelay,
   ]);
-  if (workspace.error) throw workspace.error;
-  state = workspace.value;
+  if (!response.ok) throw Error("Unable to check your sign-in.");
+  const session = await response.json();
   launchAnimation?.destroy();
-  render();
+  if (!session.configured) loginView("Set SCODECONNECT_EMAIL and SCODECONNECT_PASSWORD on the server to enable sign-in.");
+  else if (session.authenticated) await startWorkspace();
+  else loginView();
 } catch (err) {
   launchAnimation?.destroy();
-  app.innerHTML =
-    '<main class="startup"><h1>Workspace unavailable</h1><p>' +
-    esc(err.message || "Enable browser storage and check your connection.") +
-    '</p><button class="secondary" onclick="location.reload()">Reload</button></main>';
+  loginView(err.message || "Connect to the server to sign in.");
 }
 if ("serviceWorker" in navigator)
   navigator.serviceWorker

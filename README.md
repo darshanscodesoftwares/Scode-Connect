@@ -8,10 +8,12 @@ Use Node.js 22.9 or later.
 
 ```sh
 npm ci
+cp .env.example .env
+# Set SCODECONNECT_EMAIL and SCODECONNECT_PASSWORD in .env.
 npm run dev
 ```
 
-Open http://127.0.0.1:5173. Without database configuration, the first visit creates a browser-local demo containing 18 fictional candidates, 24 call records, reminders and two active batches.
+Set a strong, unique password and an email address in `.env`, then sign in at http://127.0.0.1:5173. Without database configuration, the first visit creates a browser-local demo containing 18 fictional candidates, 24 call records, reminders and two active batches.
 
 ## Connect PostgreSQL
 
@@ -32,7 +34,7 @@ Serve the **Node app** via HTTPS for phone installation and microphone access. A
 
 After the first online visit the app shell is available offline. In browser-demo mode all local workflows continue to work. In PostgreSQL mode the device can read its cached workspace and previously loaded recordings offline. Shared edits require a connection. Reminders run in-app, using the device's local timezone.
 
-The development server binds to loopback. Before exposing shared candidate data to other devices, place the entire service behind your organization's authenticated HTTPS proxy. This version has no built-in user authentication or per-user access controls.
+The development server binds to loopback. Before exposing shared candidate data to other devices, place the entire service behind your organization's authenticated HTTPS proxy. Set `SCODECONNECT_SECURE_COOKIE=true` when serving through HTTPS. The app has one shared account and no per-user access controls; sessions expire after 12 hours and when the server restarts. Sign-in requires a network connection. Browser-local demo data and previously cached shared data remain on the device after logout, so use trusted devices.
 
 ## Try the workflow
 

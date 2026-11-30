@@ -1,4 +1,4 @@
-const CACHE = "scode-connect-shell-v16";
+const CACHE = "scode-connect-shell-v27";
 const SHELL = [
   "./",
   "./index.html",

@@ -212,37 +212,17 @@ svg {
   height: 54px;
   object-fit: contain;
 }
-.workspacemark {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 21px 5px 9px;
-  border: 1px solid var(--line);
-  border-radius: 11px;
-  background: #fbfcfd;
-  padding: 11px;
-}
-.workspaceicon,
 .tileicon,
 .captureicon {
   display: grid;
   place-items: center;
   flex-shrink: 0;
 }
-.workspaceicon {
-  width: 33px;
-  height: 33px;
-  background: #eef1f6;
-  border-radius: 8px;
-  color: #5b697f;
-}
-.workspacemark strong,
 .workspaceuser strong {
   display: block;
   font-size: 0.88rem;
   font-weight: 650;
 }
-.workspacemark small,
 .workspaceuser small {
   display: block;
   font-size: 0.74rem;
@@ -294,8 +274,10 @@ svg {
   padding-top: 32px;
 }
 .workspaceuser {
-  display: flex;
+  display: grid;
+  grid-template-columns: 35px auto;
   align-items: center;
+  justify-content: start;
   border-top: 1px solid var(--line);
   gap: 10px;
   margin: 13px 0 0;
@@ -304,6 +286,7 @@ svg {
 .usericon {
   width: 35px;
   height: 35px;
+  flex-shrink: 0;
   border-radius: 50%;
   background: #e9edf6;
   color: #536481;
@@ -2016,3 +1999,21 @@ audio {
     overflow-wrap: anywhere;
   }
 }
+
+.login-page { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+.login-card { width: min(100%, 400px); background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 32px; box-shadow: 0 12px 40px #172b4d0d; }
+.login-logo { display: flex; justify-content: center; }
+.login-logo img { width: 170px; height: auto; }
+.login-card h1 { margin: 24px 0 6px; }
+.login-card p { color: var(--muted); }
+.login-card .field { margin: 18px 0; }
+.login-card .primary { width: 100%; margin-top: 16px; }
+.login-card .login-error { color: #b42318; font-size: .85rem; margin: 12px 0 0; }
+.login-card .login-error:empty { display: none; }
+.workspaceuser strong { white-space: nowrap; }
+.logout { grid-column: 2; justify-self: start; padding: 0; border: 0; background: transparent; color: #b42318; cursor: pointer; white-space: nowrap; font: inherit; font-size: .76rem; }
+
+.login-card label[for="login-password"] { margin-bottom: 7px; }
+.password-field { position: relative; }
+.password-field input { width: 100%; padding-right: 48px; }
+.password-toggle { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 36px; height: 36px; border: 0; background: transparent; color: #667085; cursor: pointer; }
