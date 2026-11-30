@@ -944,6 +944,14 @@ main {
   visibility: visible;
   transform: translate(-50%, 0);
 }
+.followup-section .badge-tip {
+  left: 0;
+  transform: translateY(3px);
+}
+.followup-section .badge-wrap:hover .badge-tip,
+.followup-section .badge-wrap:focus-within .badge-tip {
+  transform: translateY(0);
+}
 .sr-only {
   position: absolute;
   width: 1px;
